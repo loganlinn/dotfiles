@@ -86,6 +86,13 @@ in {
   options.my.src-get = {
     enable = mkEnableOption "src-get repository manager";
 
+    enableShellIntegration = mkOption {
+      type = types.bool;
+      default = cfg.enable;
+      defaultText = literalExpression "config.my.src-get.enable";
+      description = "Load src-get in interactive Bash and zsh so it can change the shell's directory.";
+    };
+
     home = mkOption {
       type = types.str;
       default = config.my.userDirs.code;
@@ -105,14 +112,14 @@ in {
     };
   };
 
-  config = mkIf cfg.enable {
+  config = mkIf (cfg.enable || cfg.enableShellIntegration) {
     home.sessionVariables.SRC_HOME = cfg.home;
 
-    my.shellInitExtra = ''
+    my.shellInitExtra = mkIf cfg.enableShellIntegration ''
       source "${config.my.flakeDirectory}/bin/src-get"
     '';
 
-    home.activation.srcGetRepos = mkIf (cfg.repos != {}) (
+    home.activation.srcGetRepos = mkIf (cfg.enable && cfg.repos != {}) (
       hm.dag.entryAfter ["writeBoundary"] ''
         _git="${pkgs.git}/bin/git"
 

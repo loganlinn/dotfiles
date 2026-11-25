@@ -7,6 +7,11 @@
   inherit (lib) mkIf mkOrder;
   cfg = config.programs.mise;
   miseExe = lib.escapeShellArg "${config.my.flakeDirectory}/bin/mise";
+  gmxInit = shell: ''
+    if command -v gmx >/dev/null; then
+      eval "$(command gmx activate ${shell})"
+    fi
+  '';
 in {
   home = mkIf cfg.enable {
     extraActivationPath = with pkgs; [
@@ -48,6 +53,7 @@ in {
 
       initContent = mkOrder 2000 ''
         eval "$(${miseExe} activate zsh)"
+        ${gmxInit "zsh"}
       '';
 
       siteFunctions = {
@@ -76,10 +82,10 @@ in {
         ${miseExe} completion bash --include-bash-completion-lib > $out
       '';
     in
-      mkIf (cfg.enableBashIntegration && cfg.package != null) ''
+      lib.optionalString (cfg.enableBashIntegration && cfg.package != null) ''
         eval "$(${miseExe} activate bash)"
         source ${bashCompletion}
-      '';
+      '' + gmxInit "bash";
 
     fish.interactiveShellInit = mkIf (cfg.enableFishIntegration && cfg.package != null) ''
       ${miseExe} activate fish | source

@@ -65,6 +65,7 @@
     "591791561455.dkr.ecr.us-east-2.amazonaws.com" = "ecr-login";
     "public.ecr.aws" = "ecr-login";
   };
+  my.src-get.enableShellIntegration = true;
 
   programs.age-op.enable = true;
   programs.claude.enable = true;

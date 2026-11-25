@@ -274,6 +274,7 @@ src-get() {
     printf '\033]2;%s\007' "$title"
     [[ -n $debug ]] && echo >&2 "src-get: set window title to '$title'"
   fi
+  return 0
 }
 
 #
