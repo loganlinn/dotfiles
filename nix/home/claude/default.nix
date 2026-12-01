@@ -44,6 +44,8 @@ in
       # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = "1";
     };
     home.shellAliases = mkIf cfg.code.enable {
+      # no settings key makes bypass mode available without also defaulting to it; aliases below expand through this one
+      claude = "claude --allow-dangerously-skip-permissions";
       cl = "claudew";
       clc = "claudew --continue";
       clr = "claudew --resume";

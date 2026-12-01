@@ -13,6 +13,9 @@ rex.bind("ctrl+shift+space>space", "sex_pick")
 rex.bind("ctrl+shift+space>l", "sex_last")
 rex.bind("ctrl+shift+space>a", "sex_activity")
 
+local NF_OCT_REPO = ""
+local NF_PL_BRANCH = ""
+
 local function slug_for_remote(url)
 	local path
 	if url:match("^%a[%w+.-]*://") then
@@ -37,14 +40,20 @@ local function session_name_for_path(args)
 			local name, url = line:match("^(%S+)\t(.+) %(fetch%)$")
 			if url then
 				local slug = slug_for_remote(url)
-				if slug and name == "origin" then return slug end
+				if slug and name == "origin" then return slug, true end
 				first = first or slug
 			end
 		end
-		if first then return first end
+		if first then return first, true end
 	end
 	path = path:gsub("/+$", "")
-	return path:match("([^/]+/[^/]+)$") or path:match("([^/]+)$") or "/"
+	return path:match("([^/]+/[^/]+)$") or path:match("([^/]+)$") or "/", remotes.ok
+end
+
+local function session_rename_label_for_path(args)
+	local name, is_git_repo = session_name_for_path(args)
+	if is_git_repo then return NF_OCT_REPO .. " " .. name end
+	return name
 end
 
 rex.action({
@@ -117,7 +126,7 @@ rex.action({
 	title = "Rename Session from Focused Pane Directory",
 	category = "Sessions",
 	run = function(ctx)
-		local label = session_name_for_path({ path = focused_pane_path(ctx) })
+		local label = session_rename_label_for_path({ path = focused_pane_path(ctx) })
 		prompt_rename(ctx.session_id, nil, label)
 	end,
 })
@@ -133,7 +142,7 @@ rex.action({
 		assert(result.ok, result.stderr)
 		local branch = assert(result.stdout:match("^[^\r\n]+"), "Detached HEAD has no branch name")
 		local pane = assert(rex.session.describe_block({ session_id = ctx.session_id, block_id = ctx.block_id }))
-		prompt_rename(ctx.session_id, assert(pane.block.window_id, "Focused pane has no tab"), " " .. branch)
+		prompt_rename(ctx.session_id, assert(pane.block.window_id, "Focused pane has no tab"), NF_PL_BRANCH .. " " .. branch)
 	end,
 })
 rex.bind("ctrl+shift+space>r>t", "rename_tab_from_branch")

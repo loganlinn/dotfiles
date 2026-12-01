@@ -1,5 +1,10 @@
 [[ssh-keys]]
-item = "7ed62e5iivrmyeai5putowfsh4"
+item = "id_ed25519"
+vault = "Private"
+
+[[ssh-keys]]
+item = "Github Signing Key"
+vault = "Private"
 
 [[ssh-keys]]
 item = "5nigteu7vaokfvaj2mishmuyeu"
@@ -12,3 +17,12 @@ item = "s75oeyrn5bohwq4h5unozixtiq"
 
 # [[ssh-keys]]
 # item = "euako5gtj627y37kash4hr3bgm"
+
+# [[ssh-keys]]
+# vault = "Private"
+
+# [[ssh-keys]]
+# vault = "Employee"
+#
+# [[ssh-keys]]
+# vault = "homelab"
