@@ -8,7 +8,7 @@ if use_fnl then
 end
 
 -- https://github.com/rtuszik/sex
-require("sex").setup()
+require("plugins")
 rex.bind("ctrl+shift+space>space", "sex_pick")
 rex.bind("ctrl+shift+space>l", "sex_last")
 rex.bind("ctrl+shift+space>a", "sex_activity")
@@ -169,13 +169,6 @@ rex.action({
 	end,
 })
 rex.bind("ctrl+shift+space>z", "new_zoxide_session")
-
--- https://github.com/xeind/rex-fingers
-require("plugins.rex-fingers.lua.rex-fingers").setup({
-	binary = os.getenv("HOME") .. "/.local/share/mise/shims/rex-fingers",
-	alphabet = "abdefghjkloprstuvwxyz", -- Plugin hint letters in Kitty's alphabetical order.
-	hint_style = "30;42",
-})
 
 local function hint(key, patterns, action)
 	rex.bind("ctrl+shift+" .. key, "rex_fingers", { patterns = patterns, main_action = action })

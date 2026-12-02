@@ -188,21 +188,31 @@ run = '{{config_root}}/bin/cachix-run sudo -E nixos-rebuild switch --flake {{con
 # Rex Tasks
 # ============================================================================
 
+[tasks."rex:bootstrap"]
+description = "Install Rex dependencies, deploy configuration, and restore plugins"
+run = 'bash "{{config_root}}/scripts/rex-bootstrap"'
+
 [tasks."rex:build"]
 description = "Compile config/rex-fnl/init.fnl to config/rex/init_fnl.lua and check it"
 dir = "{{config_root}}/config/rex-fnl"
 run = '''
 set -eu
 out=../rex/init_fnl.lua
+# Lua builds from source; GNU ar can produce archives Apple's linker rejects.
+if [ "$(uname -s)" = Darwin ]; then export PATH="/usr/bin:/bin:$PATH"; fi
 # Compile before writing, so a compile error keeps the last good output.
-code="$(lua "{{config_root}}/local/share/lua/fennel.lua" --compile init.fnl)"
+code="$("{{mise_bin}}" exec lua@5.4 -- lua "{{config_root}}/local/share/lua/fennel.lua" --compile init.fnl)"
 printf '%s\n' '-- Generated from config/rex-fnl/init.fnl by "mise run rex:build". Do not edit.' "$code" >"$out"
 # Rex accepts a key that is bound twice without complaint.
 dups="$(sed -nE 's/.*rex\.bind\("([^"]*)".*/\1/p' "$out" | sort | uniq -d | tr '\n' ' ')"
 [ -z "$dups" ] || { echo >&2 "keys bound twice: $dups"; exit 1; }
-# Check the deployed link: the plugins it requires are only in ~/.config/rex.
+# Check the deployed link so shared modules resolve beside the live config.
 # Rex reports a missing file as an empty config, not as an error.
 live="$HOME/.config/rex/init_fnl.lua"
 [ -e "$live" ] || { echo >&2 "$live is missing: run 'mise dotfiles apply ~/.config/rex'"; exit 1; }
 rex config check "$live"
 '''
+
+[tasks."rex:check"]
+description = "Validate Rex configuration and plugin dependencies"
+run = 'bash "{{config_root}}/scripts/rex-check"'

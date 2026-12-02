@@ -1,5 +1,8 @@
 #:schema https://mise.jdx.dev/schema/mise.json
 
+[env]
+_.path = ["{{env.HOME}}/.dotfiles/bin"]
+
 [settings]
 experimental = true
 github.credential_command = 'gh auth token --hostname "$MISE_CREDENTIAL_HOST"'

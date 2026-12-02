@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -eu
+# Prefer the app's bundled CLI on macOS; no privileged /usr/local/bin link.
+for cli in "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex" \
+  "$HOME/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"; do
+  if [[ -x "$cli" ]]; then exec "$cli" "$@"; fi
+done
+# Linux and standalone installations: find a real CLI, skipping this wrapper.
+IFS=: read -r -a dirs <<< "$PATH"
+for dir in "${dirs[@]}"; do
+  cli="${dir:-.}/rex"
+  if [[ -x "$cli" && ! "$cli" -ef "$0" ]]; then exec "$cli" "$@"; fi
+done
+echo >&2 'Rex is not installed. Install Rex from https://www.superlogical.com/rex and retry.'
+exit 1

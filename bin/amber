@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+exec "${XDG_DATA_HOME:-$HOME/.local/share}/rex/amber/bin/amber" "$@"

@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "plugins": {
+    "rtuszik/sex": {
+      "commit": "72b884c7b20eb45a037acff22903b9f65a8df768",
+      "version": "v0.5.0"
+    },
+    "xeind/rex-fingers": {
+      "commit": "8af09075be7c5b515f7d82cb9f44fdca24cc26ed",
+      "version": "v0.4.1"
+    }
+  }
+}

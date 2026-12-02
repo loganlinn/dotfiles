@@ -2,4 +2,6 @@
 
 > throw more dots
 
+[Rex setup and maintenance](config/rex/README.md)
+
 [![](./moredots.gif)](https://knowyourmeme.com/memes/50-dkp-minus-onyxia-wipe)

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Rex may be launched by the GUI without an interactive shell's mise activation.
+set -eu
+mise_data=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
+export PATH="$HOME/.dotfiles/bin:$mise_data/shims:$PATH"
+exec "$mise_data/shims/sex" "$@"

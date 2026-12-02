@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PATH="$PWD/bin:$PATH"
+if [[ "${XDG_CONFIG_HOME:-$HOME/.config}" != "$HOME/.config" || -n "${REX_CONFIG:-}" ]]; then
+  echo >&2 'This deployment targets ~/.config/rex; unset REX_CONFIG and use the default XDG_CONFIG_HOME.'
+  exit 1
+fi
+command -v git >/dev/null
+rex version
+
+# Use the repository's self-bootstrapping mise, without shell activation or Nix.
+mise dotfiles apply --yes "$HOME/.config/mise"
+mise install github:alltuner/mise-completions-sync github:joshmedeski/sesh github:rtuszik/sex go:github.com/xeind/rex-fingers fzf zoxide
+mise reshim
+
+amber_dir="${XDG_DATA_HOME:-$HOME/.local/share}/rex/amber"
+if [[ ! -e "$amber_dir" ]]; then
+  installer=$(mktemp)
+  trap 'rm -f "$installer"' EXIT
+  curl -fsSL https://raw.githubusercontent.com/rawnly/amber/v0.1.1/install.sh -o "$installer"
+  # Redirect stdout so the upstream installer does not prompt on /dev/tty.
+  AMBER_INSTALL_DIR="$amber_dir" sh "$installer" > /dev/null
+fi
+[[ -f "$amber_dir/amber.lua" && -x "$amber_dir/bin/amber" ]] || {
+  echo >&2 "Incomplete Amber installation at $amber_dir; repair it before retrying."
+  exit 1
+}
+
+mise dotfiles apply --yes "$HOME/.config/rex"
+rex config check
+rex config reload
+amber install --plain
+amber restore --plain
+bash scripts/rex-check
