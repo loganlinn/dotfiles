@@ -26,6 +26,13 @@ configuration, installs tools and Amber, links the Rex configuration, registers
 Amber, installs missing plugins, restores locked revisions, and checks the result.
 Reruns reuse installations; dirty plugin checkouts are not discarded.
 
+Finally, `rex skill setup` installs or updates Rex's skills and supported hooks
+for detected agents. If none are detected, it installs the shared skill. Rerun
+bootstrap after installing another agent. Existing session-naming preferences
+are preserved, and conflicting skills are not overwritten. Follow any hook
+approval instructions printed by Rex; `bin/rex skill status` shows integration
+status.
+
 This deployment uses `~/.config/mise` and `~/.config/rex`. Run without overrides
 for `XDG_CONFIG_HOME` or `REX_CONFIG`. Amber respects `XDG_DATA_HOME`; mise's shims
 respect `MISE_DATA_DIR` and `XDG_DATA_HOME`. Use consistent values in the shell

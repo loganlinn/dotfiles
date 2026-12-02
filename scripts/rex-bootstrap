@@ -33,3 +33,6 @@ rex config reload
 amber install --plain
 amber restore --plain
 bash scripts/rex-check
+
+# Install/update Rex-owned agent skills and hooks, preserving existing choices.
+rex skill setup
