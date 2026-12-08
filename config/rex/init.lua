@@ -72,18 +72,36 @@ rex.action({
 	end,
 })
 
-local function focused_pane_path(ctx)
-	local block = { session_id = ctx.session_id, block_id = assert(ctx.block_id, "No focused pane") }
+local function pane_path(session_id, block_id)
+	local block = { session_id = session_id, block_id = assert(block_id, "No focused pane") }
 	local terminal = "com.superlogical.terminal"
-	local process = assert(rex.block.call(terminal, "process", block))
+	local process, err = rex.block.call(terminal, "process", block)
+	if not process then return nil, err end
 	local cwd = process.foreground and process.foreground.cwd
 	if cwd and cwd ~= "" then return cwd end
 
-	local pwd = assert(rex.block.call(terminal, "pwd", block)).pwd
-	assert(pwd and pwd ~= "", "Focused pane has no working directory")
+	local info, pwd_err = rex.block.call(terminal, "pwd", block)
+	if not info then return nil, pwd_err end
+	local pwd = info.pwd
+	if not pwd or pwd == "" then return nil, "Focused pane has no working directory" end
 	local encoded = pwd:match("^file://[^/]*(/.*)$")
 	if encoded then return (encoded:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end)) end
 	return pwd
+end
+
+local function focused_pane_path(ctx)
+	return assert(pane_path(ctx.session_id, ctx.block_id))
+end
+
+local function branch_label_for_path(path)
+	local result = assert(rex.exec({ "git", "-C", path, "branch", "--show-current" }))
+	if not result.ok then return nil, result.stderr end
+	local branch = result.stdout:match("^[^\r\n]+")
+	if not branch then return nil, "Detached HEAD has no branch name" end
+	-- gh pr view picks the PR for the branch checked out in cwd; no PR or no gh means no suffix.
+	local pr = rex.exec({ "gh", "pr", "view", "--json", "number" }, { cwd = path, timeout = 2 })
+	local number = pr and pr.ok and pr.stdout:match('"number"%s*:%s*(%d+)')
+	return NF_PL_BRANCH .. " " .. branch .. (number and (" (#" .. number .. ")") or "")
 end
 
 local function prompt_rename(session_id, window_id, value)
@@ -135,17 +153,117 @@ rex.bind("ctrl+shift+space>r>s", "rename_session_from_pane")
 rex.action({
 	name = "rename_tab_from_branch",
 	title = "Rename Tab from Focused Pane Git Branch",
+	description = "Apply the branch label immediately. Pass prompt=true to edit it first.",
 	category = "Tabs",
-	run = function(ctx)
-		local path = focused_pane_path(ctx)
-		local result = assert(rex.exec({ "git", "-C", path, "branch", "--show-current" }))
-		assert(result.ok, result.stderr)
-		local branch = assert(result.stdout:match("^[^\r\n]+"), "Detached HEAD has no branch name")
+	args = { prompt = "boolean?" },
+	run = function(ctx, args)
+		local label = assert(branch_label_for_path(focused_pane_path(ctx)))
 		local pane = assert(rex.session.describe_block({ session_id = ctx.session_id, block_id = ctx.block_id }))
-		prompt_rename(ctx.session_id, assert(pane.block.window_id, "Focused pane has no tab"), NF_PL_BRANCH .. " " .. branch)
+		local window_id = assert(pane.block.window_id, "Focused pane has no tab")
+		if args.prompt then
+			prompt_rename(ctx.session_id, window_id, label)
+		else
+			assert(rex.session.set_window_label({ session_id = ctx.session_id, window_id = window_id, label = label }))
+		end
 	end,
 })
-rex.bind("ctrl+shift+space>r>t", "rename_tab_from_branch")
+rex.bind("ctrl+shift+space>r>t", "rename_tab_from_branch", { prompt = true })
+
+rex.action({
+	name = "rename_tabs_from_branch",
+	title = "Rename Tabs from Git Branch…",
+	description = "Pick tabs in the session to label with their Git branch. Pass all=true to rename all of them immediately.",
+	category = "Tabs",
+	args = { all = "boolean?" },
+	run = function(ctx, args)
+		local view = assert(rex.session.view({ session_id = ctx.session_id }))
+		local items, labels = {}, {}
+		for index, window in ipairs(view.windows or {}) do
+			local first_layer = window.layers and window.layers[1]
+			local first_block = first_layer and first_layer.blocks and first_layer.blocks[1]
+			local block_id = window.focused_block_id or (first_block and first_block.block_id)
+			local path = block_id and pane_path(ctx.session_id, block_id)
+			local label = path and branch_label_for_path(path)
+			if label then
+				local current = window.label or ""
+				local changed = current ~= label
+				labels[window.window_id] = label
+				items[#items + 1] = {
+					id = window.window_id,
+					title = (current ~= "" and changed) and (current .. " → " .. label) or label,
+					subtitle = path,
+					detail = "#" .. index,
+					icon = "branch",
+					selected = changed,
+				}
+			end
+		end
+		assert(#items > 0, "No tabs in session are on a Git branch")
+
+		if args.all then
+			for _, item in ipairs(items) do
+				if item.selected then
+					assert(rex.session.set_window_label({
+						session_id = ctx.session_id, window_id = item.id, label = labels[item.id],
+					}))
+				end
+			end
+			return
+		end
+
+		local title = "Rename tabs from Git branch"
+		if rex.ui and rex.ui.pick then
+			local picked, reason, detail = rex.ui.pick({
+				title = title,
+				placeholder = "Filter tabs",
+				multiple = true,
+				confirm = "Rename",
+				items = items,
+			})
+			if picked == nil then
+				if reason == "cancelled" or reason == "timeout" then return end
+				error(detail or reason)
+			end
+			for _, window_id in ipairs(picked) do
+				if labels[window_id] then
+					assert(rex.session.set_window_label({
+						session_id = ctx.session_id, window_id = window_id, label = labels[window_id],
+					}))
+				end
+			end
+			return
+		end
+
+		-- Older Rex servers lack rex.ui.pick; fall back to gum choose in a floating pane.
+		local command = {
+			"/bin/zsh", "-lc", [=[
+				session=$1; shift
+				gum choose --no-limit --no-show-help --header="Rename tabs from Git branch" --label-delimiter=$'\t' "$@" |
+					while IFS=$'\t' read -r window_id label; do
+						[[ -n $window_id ]] && rex window rename -s "$session" -- "$window_id" "$label"
+					done
+			]=], "rename-tabs", ctx.session_id,
+		}
+		local choices = {}
+		for _, item in ipairs(items) do
+			local display = (item.detail .. " " .. item.title):gsub("[\t\r\n]", " ")
+			if item.selected and not display:find(",", 1, true) then
+				command[#command + 1] = "--selected=" .. display
+			end
+			choices[#choices + 1] = display .. "\t" .. item.id .. "\t" .. labels[item.id]
+		end
+		command[#command + 1] = "--"
+		for _, choice in ipairs(choices) do command[#command + 1] = choice end
+		assert(rex.session.new_layer({
+			session_id = ctx.session_id, focus = true,
+			bounds = { 0.2, 0.25, 0.6, 0.5 },
+			layout = rex.layout.block({
+				flavor = "com.superlogical.terminal.shell", label = title, options = { command = command },
+			}),
+		}))
+	end,
+})
+rex.bind("ctrl+shift+space>r>shift+t", "rename_tabs_from_branch")
 
 rex.action({
 	name = "new_zoxide_session",

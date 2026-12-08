@@ -1,92 +1,122 @@
-;; Rex bindings. Plugin setup is shared with the Lua configuration.
+;; Fennel source of the Rex config. `mise run rex:build` compiles this file to
+;; config/rex/init_fnl.lua. config/rex/init.lua loads that file in place of
+;; itself when its use_fnl switch is true.
+;; The macros run in the Fennel compiler: each binding in the output is a flat
+;; rex.bind call.
+(import-macros {: def! : bind! : bind-each!} :macros)
+
+;; Semantic modifiers. Write $name in a key. Later defs may use earlier ones.
+(def! {:mod :ctrl+shift
+       :leader :$mod+space
+       :session :cmd+shift+ctrl
+       :float :cmd+alt})
+
+;; Plugin setup and custom actions stay plain Lua in config/rex/.
 (require :plugins)
 (require :actions)
 
-(rex.bind "ctrl+shift+space>space" "sex_pick")
-(rex.bind "ctrl+shift+space>l" "sex_last")
-(rex.bind "ctrl+shift+space>a" "sex_activity")
-(rex.bind "ctrl+shift+space>r>s" "rename_session_from_pane")
-(rex.bind "ctrl+shift+space>r>t" "rename_tab_from_branch")
-(rex.bind "ctrl+shift+space>z" "new_zoxide_session")
-(rex.bind "ctrl+shift+e" "rex_fingers" {:main_action ":open:" :patterns "url,markdown-url,path,quoted-path,file-line"})
-(rex.bind "ctrl+shift+o>e" "rex_fingers" {:main_action ":open:" :patterns "url,markdown-url"})
-(rex.bind "ctrl+shift+o>f" "rex_fingers" {:main_action ":open:" :patterns "path,quoted-path,file-line"})
-(rex.bind "ctrl+shift+o>i" "rex_fingers" {:main_action ":open:" :patterns "path,quoted-path,file-line"})
-(rex.bind "ctrl+shift+o>n" "rex_fingers" {:main_action ":open:" :patterns "file-line"})
-(rex.bind "ctrl+shift+p>shift+e" "rex_fingers" {:main_action ":open:" :patterns "url,markdown-url"})
-(rex.bind "ctrl+shift+p>shift+f" "rex_fingers" {:main_action ":open:" :patterns "path,quoted-path,file-line"})
-(rex.bind "ctrl+shift+f" "rex_fingers" {:main_action ":paste:" :patterns "path,quoted-path,file-line"})
-(rex.bind "ctrl+shift+p>a" "rex_fingers" {:main_action ":paste:" :patterns "ip,ipv6"})
-(rex.bind "ctrl+shift+p>e" "rex_fingers" {:main_action ":paste:" :patterns "url,markdown-url"})
-(rex.bind "ctrl+shift+p>f" "rex_fingers" {:main_action ":paste:" :patterns "path,quoted-path,file-line"})
-(rex.bind "ctrl+shift+p>h" "rex_fingers" {:main_action ":paste:" :patterns "sha"})
-(rex.bind "ctrl+shift+p>i" "rex_fingers" {:main_action ":paste:" :patterns "ip,ipv6"})
-(rex.bind "ctrl+shift+p>n" "rex_fingers" {:main_action ":paste:" :patterns "file-line"})
-(rex.bind "ctrl+shift+p>p" "rex_fingers" {:main_action ":paste:" :patterns "digit"})
-(rex.bind "ctrl+shift+p>u" "rex_fingers" {:main_action ":paste:" :patterns "uuid"})
-(rex.bind "ctrl+shift+p>v" "rex_fingers" {:main_action ":paste:" :patterns "semver"})
-(rex.bind "ctrl+shift+p>y" "rex_fingers" {:main_action ":paste:" :patterns "url,markdown-url"})
-(rex.bind "ctrl+shift+y>e" "rex_fingers" {:main_action ":copy:" :patterns "url,markdown-url"})
-(rex.bind "ctrl+shift+y>f" "rex_fingers" {:main_action ":copy:" :patterns "path,quoted-path,file-line"})
-(rex.bind "ctrl+shift+y>h" "rex_fingers" {:main_action ":copy:" :patterns "sha"})
-(rex.bind "ctrl+shift+y>i" "rex_fingers" {:main_action ":copy:" :patterns "ip,ipv6"})
-(rex.bind "ctrl+shift+y>n" "rex_fingers" {:main_action ":copy:" :patterns "file-line"})
-(rex.bind "ctrl+shift+y>u" "rex_fingers" {:main_action ":copy:" :patterns "uuid"})
-(rex.bind "ctrl+shift+y>v" "rex_fingers" {:main_action ":copy:" :patterns "semver"})
-(rex.bind "ctrl+shift+y>c" "copy_last_command")
-(rex.bind "cmd+shift+ctrl+[" "session.previous")
-(rex.bind "cmd+shift+ctrl+]" "session.next")
-(rex.bind "ctrl+shift+t" "client.tab.new")
-(rex.bind "ctrl+shift+[" "client.tab.previous")
-(rex.bind "ctrl+shift+]" "client.tab.next")
-(rex.bind "ctrl+shift+." "client.tab.move" {:direction "forward"})
-(rex.bind "ctrl+shift+," "client.tab.move" {:direction "backward"})
-(rex.bind "cmd+1" "client.tab.goto" {:index 1})
-(rex.bind "cmd+2" "client.tab.goto" {:index 2})
-(rex.bind "cmd+3" "client.tab.goto" {:index 3})
-(rex.bind "cmd+4" "client.tab.goto" {:index 4})
-(rex.bind "cmd+5" "client.tab.goto" {:index 5})
-(rex.bind "cmd+6" "client.tab.goto" {:index 6})
-(rex.bind "cmd+7" "client.tab.goto" {:index 7})
-(rex.bind "cmd+8" "client.tab.goto" {:index 8})
-(rex.bind "cmd+9" "client.tab.goto" {:index 9})
-(rex.bind "cmd+0" "client.tab.goto" {:index 10})
-(rex.bind "ctrl+shift+1" "client.tab.goto" {:index 1})
-(rex.bind "ctrl+shift+2" "client.tab.goto" {:index 2})
-(rex.bind "ctrl+shift+3" "client.tab.goto" {:index 3})
-(rex.bind "ctrl+shift+4" "client.tab.goto" {:index 4})
-(rex.bind "ctrl+shift+5" "client.tab.goto" {:index 5})
-(rex.bind "ctrl+shift+6" "client.tab.goto" {:index 6})
-(rex.bind "ctrl+shift+7" "client.tab.goto" {:index 7})
-(rex.bind "ctrl+shift+8" "client.tab.goto" {:index 8})
-(rex.bind "ctrl+shift+f2" "client.palette.toggle")
-(rex.bind "ctrl+shift+f5" "client.config.reload")
-(rex.bind "shift+cmd+r" "client.config.reload")
-(rex.bind "ctrl+shift+f11" "client.window.fullscreen.toggle")
-(rex.bind "shift+cmd+-" "client.font.decrease")
-(rex.bind "shift+cmd+0" "client.font.reset")
-(rex.bind "ctrl+shift+c" "pane.copy")
-(rex.bind "ctrl+shift+v" "pane.paste")
-(rex.bind "ctrl+shift+w" "pane.close")
-(rex.bind "ctrl+shift+z" "pane.zoom")
-(rex.bind "ctrl+shift+backspace" "pane.balance")
-(rex.bind "ctrl+shift+d>enter" "pane.move_to_new_tab")
-(rex.bind "ctrl+shift+d>shift+t" "client.tab.move_to_new_window")
-(rex.bind "ctrl+shift+enter" "pane.split.auto")
-(rex.bind "cmd+enter" "pane.split.auto")
-(rex.bind "ctrl+shift+h" "pane.focus" {:direction "left"})
-(rex.bind "ctrl+shift+j" "pane.focus" {:direction "down"})
-(rex.bind "ctrl+shift+k" "pane.focus" {:direction "up"})
-(rex.bind "ctrl+shift+l" "pane.focus" {:direction "right"})
-(rex.bind "cmd+left" "pane.split.left")
-(rex.bind "cmd+down" "pane.split.down")
-(rex.bind "cmd+up" "pane.split.up")
-(rex.bind "cmd+right" "pane.split.right")
-(rex.bind "ctrl+shift+left" "pane.resize" {:direction "right"})
-(rex.bind "ctrl+shift+down" "pane.resize" {:direction "up"})
-(rex.bind "ctrl+shift+up" "pane.resize" {:direction "down"})
-(rex.bind "ctrl+shift+right" "pane.resize" {:direction "left"})
-(rex.bind "cmd+alt+shift+enter" "pane.new_floating")
-(rex.bind "cmd+alt+enter" "pane.float")
-(rex.bind "cmd+alt+m" "pane.minimize_floating")
-(rex.bind "cmd+alt+shift+m" "pane.minimize_all_floating")
+(bind! {:$leader {:space :sex_pick
+                  :l :sex_last
+                  :a :sex_activity
+                  :r {:s :rename_session_from_pane
+                      :t [:rename_tab_from_branch {:prompt true}]
+                      :shift+t :rename_tabs_from_branch}
+                  :z :new_zoxide_session}})
+
+;; Hint pattern sets.
+(def! {:urls "url,markdown-url" :paths "path,quoted-path,file-line"})
+
+;; The hint() helper of the Lua config, as a macro: a tree of {key patterns}
+;; under mod, one call per action.
+(macro hints! [action tree]
+  `(bind-each! ,tree
+               {:$mod+$1 [:rex_fingers {:patterns :$2 :main_action ,action}]}))
+
+(hints! ":open:" {:e "$urls,$paths"
+                  :o {:e :$urls :f :$paths :i :$paths :n :file-line}
+                  :p {:shift+e :$urls :shift+f :$paths}})
+
+(hints! ":paste:" {:f :$paths
+                   :p {:a "ip,ipv6"
+                       :e :$urls
+                       :f :$paths
+                       :h :sha
+                       :i "ip,ipv6"
+                       :n :file-line
+                       :p :digit
+                       :u :uuid
+                       :v :semver
+                       :y :$urls}})
+
+(hints! ":copy:" {:y {:e :$urls
+                      :f :$paths
+                      :h :sha
+                      :i "ip,ipv6"
+                      :n :file-line
+                      :u :uuid
+                      :v :semver}})
+
+(bind! {:$mod+y>c :copy_last_command})
+
+;; Sessions
+(bind! {:$session+ {"[" :session.previous "]" :session.next}})
+
+;; (bind-each! {:1 1 :2 2 :3 3 :4 4 :5 5 :6 6 :7 7 :8 8 :9 9 :0 10}
+;;             {:$session+$1 [:session.select {:index :$2}]})
+
+;; Tabs
+(bind! {:$mod+ {:t :client.tab.new
+                "[" :client.tab.previous
+                "]" :client.tab.next
+                :. [:client.tab.move {:direction :forward}]
+                "," [:client.tab.move {:direction :backward}]}})
+
+(bind-each! {:1 1 :2 2 :3 3 :4 4 :5 5 :6 6 :7 7 :8 8 :9 9 :0 10}
+            {:cmd+$1 [:client.tab.goto {:index :$2}]})
+
+(bind-each! {:1 1 :2 2 :3 3 :4 4 :5 5 :6 6 :7 7 :8 8}
+            {:$mod+$1 [:client.tab.goto {:index :$2}]})
+
+;; Client
+(bind! {:$mod+f2 :client.palette.toggle
+        [:$mod+f5 :shift+cmd+r] :client.config.reload
+        :$mod+f11 :client.window.fullscreen.toggle
+        :shift+cmd+ {:- :client.font.decrease :0 :client.font.reset}})
+
+;; Panes
+(bind! {:$mod+ {:c :pane.copy
+                :v :pane.paste
+                :w :pane.close
+                :z :pane.zoom
+                :backspace :pane.balance
+                :d {:enter :pane.move_to_new_tab
+                    :shift+t :client.tab.move_to_new_window}}
+        [:$mod+enter :cmd+enter] :pane.split.auto})
+
+(bind-each! {:h :left :j :down :k :up :l :right}
+            {:$mod+$1 [:pane.focus {:direction :$2}]})
+
+(bind-each! [:left :down :up :right] {:cmd+$1 :pane.split.$1})
+;; Arrows resize the opposite edge.
+(bind-each! {:left :right :down :up :up :down :right :left}
+            {:$mod+$1 [:pane.resize {:direction :$2}]})
+
+;; Floating panes
+(bind! {:$float+ {:shift+enter :pane.new_floating
+                  :enter :pane.float
+                  :m :pane.minimize_floating
+                  :shift+m :pane.minimize_all_floating}})
+
+;; kitty keyboard mode WIN, named win here: Rex mode names are lowercase
+;; (--on-unknown=beep: other keys do nothing). Escape leaves it by default.
+;; (bind! {:$mod+q [:client.mode.enter {:name :win}]
+;;         :win/ {[:$mod+q :ctrl+c :ctrl+g :q] :client.mode.exit
+;;                :b [:pane.move {:direction :down}]
+;;                :s [:pane.resize {:amount 2 :direction :up}]
+;;                [:ctrl+x :x] :pane.close}})
+;; (bind-each! {:h :left :j :down :k :up :l :right}
+;;             {:win/ {:$1 [:pane.focus {:direction :$2}]
+;;                     :shift+$1 [:pane.move {:direction :$2}]}})
+;; (bind-each! [[:h 4 :left] [:j 2 :down] [:k 2 :up] [:l 4 :right]]
+;;             {:win/ctrl+$1 [:pane.resize {:amount :$2 :direction :$3}]})
+;; (rex.mode :win {:exclusive true})
