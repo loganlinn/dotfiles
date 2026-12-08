@@ -12,7 +12,11 @@ for _, config in ipairs({ "config/rex/init.lua", "config/rex/init_fnl.lua" }) do
 		bind = function(key, action, args) bindings[key] = { action = action, args = args or {} } end,
 		block = { call = function() return { foreground = { cwd = "/repo" } } end },
 		exec = function(argv, opts)
-			return argv[1] == "gh" and gh and gh[opts.cwd] or { ok = true, stdout = "topic/checkout\n" }
+			if argv[1] == "gh" then
+				assert(opts and opts.env and opts.env.PATH and opts.env.PATH:find("/opt/homebrew/bin", 1, true), config)
+				return gh and gh[opts.cwd] or { ok = false }
+			end
+			return { ok = true, stdout = "topic/checkout\n" }
 		end,
 		session = {
 			describe_block = function(target)

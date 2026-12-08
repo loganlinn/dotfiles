@@ -93,13 +93,31 @@ local function focused_pane_path(ctx)
 	return assert(pane_path(ctx.session_id, ctx.block_id))
 end
 
+-- GUI-launched Rex servers inherit launchd's minimal PATH without Homebrew, Nix, or mise.
+local exec_env = (function()
+	local home = os.getenv("HOME") or ""
+	local user = os.getenv("USER")
+	local data = os.getenv("XDG_DATA_HOME") or (home .. "/.local/share")
+	local mise_shims = (os.getenv("MISE_DATA_DIR") or (data .. "/mise")) .. "/shims"
+	local dirs = { "/opt/homebrew/bin", "/usr/local/bin" }
+	if user and user ~= "" then dirs[#dirs + 1] = "/etc/profiles/per-user/" .. user .. "/bin" end
+	dirs[#dirs + 1] = "/run/current-system/sw/bin"
+	if home ~= "" then
+		dirs[#dirs + 1] = home .. "/.nix-profile/bin"
+		dirs[#dirs + 1] = mise_shims
+		dirs[#dirs + 1] = home .. "/.dotfiles/bin"
+	end
+	dirs[#dirs + 1] = os.getenv("PATH") or "/usr/bin:/bin:/usr/sbin:/sbin"
+	return { PATH = table.concat(dirs, ":") }
+end)()
+
 local function branch_label_for_path(path)
 	local result = assert(rex.exec({ "git", "-C", path, "branch", "--show-current" }))
 	if not result.ok then return nil, result.stderr end
 	local branch = result.stdout:match("^[^\r\n]+")
 	if not branch then return nil, "Detached HEAD has no branch name" end
 	-- gh pr view picks the PR for the branch checked out in cwd; no PR or no gh means no suffix.
-	local pr = rex.exec({ "gh", "pr", "view", "--json", "number" }, { cwd = path, timeout = 2 })
+	local pr = rex.exec({ "gh", "pr", "view", "--json", "number" }, { cwd = path, env = exec_env, timeout = 5 })
 	local number = pr and pr.ok and pr.stdout:match('"number"%s*:%s*(%d+)')
 	return NF_PL_BRANCH .. " " .. branch .. (number and (" (#" .. number .. ")") or "")
 end
