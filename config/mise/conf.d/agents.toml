@@ -1,0 +1,306 @@
+#:schema https://mise.jdx.dev/schema/mise.json
+
+[tasks."agents:link"]
+alias = ["al"]
+description = "Link local loganlinn/agents skills into ~/.agents/skills and fan out to Claude and Codex"
+run = '''
+set -euo pipefail
+repo="${AGENTS_REPO:-$HOME/src/github.com/loganlinn/agents}"
+dotfiles="${DOTFILES_DIR:-$HOME/.dotfiles}"
+hub="$HOME/.agents/skills"
+backups="$HOME/.agents/skill-backups"
+claude="$HOME/.claude/skills"
+codex="$HOME/.codex/skills"
+omp_skills="$HOME/.omp/agent/skills"
+
+if [[ ! -d "$repo/skills" ]]; then
+  echo >&2 "error: $repo/skills not found (run 'mise run agents:sync' to clone)"
+  exit 1
+fi
+
+mkdir -p "$hub" "$claude" "$codex"
+ts="$(date +%Y%m%d-%H%M%S)"
+
+backup_if_divergent() {
+  local live="$1" canonical="$2" label="$3"
+  if [[ -d "$live" && ! -L "$live" ]]; then
+    if [[ ! -d "$canonical" ]] || ! diff -qr -x .DS_Store "$canonical/" "$live/" >/dev/null 2>&1; then
+      mkdir -p "$backups"
+      cp -R "$live" "$backups/${label}-${ts}"
+      echo >&2 "backed up divergent copy: $live -> $backups/${label}-${ts}"
+    fi
+  fi
+}
+
+# 1. Remove retired skills everywhere; keep Codex-only skills out of shared hub & Claude.
+for retired in cubesandbox-slot-report query-turbopuffer; do
+  rm -rf "${hub:?}/$retired" "${claude:?}/$retired" "${codex:?}/$retired"
+done
+for codex_only in blind-review-agent; do
+  rm -rf "${hub:?}/$codex_only" "${claude:?}/$codex_only"
+done
+if [[ -f "$dotfiles/config/codex/skills/blind-review-agent/SKILL.md" ]]; then
+  if [[ "$dotfiles" == "$HOME/"* ]]; then
+    rel_dotfiles="../../${dotfiles#"$HOME"/}"
+  else
+    rel_dotfiles="$dotfiles"
+  fi
+  target="$rel_dotfiles/config/codex/skills/blind-review-agent"
+  if [[ ! -L "$codex/blind-review-agent" || "$(readlink "$codex/blind-review-agent")" != "$target" ]]; then
+    backup_if_divergent "$codex/blind-review-agent" "$dotfiles/config/codex/skills/blind-review-agent" "codex-blind-review-agent"
+    rm -rf "${codex:?}/blind-review-agent"
+    ln -s "$target" "$codex/blind-review-agent"
+  fi
+fi
+
+# 2. Prune broken symlinks across all three skill roots.
+for dir in "$hub" "$claude" "$codex"; do
+  find "$dir" -maxdepth 1 -type l ! -exec test -e {} \; -delete
+done
+
+# 3. Overlay every valid skill from local loganlinn/agents into ~/.agents/skills (relative).
+if [[ "$repo" == "$HOME/"* ]]; then
+  rel_repo="../../${repo#"$HOME"/}"
+else
+  rel_repo="$repo"
+fi
+
+linked_repo=0
+for skill_md in "$repo"/skills/*/SKILL.md; do
+  [[ -f "$skill_md" ]] || continue
+  skill_dir="$(dirname "$skill_md")"
+  name="$(basename "$skill_dir")"
+  target="$rel_repo/skills/$name"
+  if [[ ! -L "$hub/$name" || "$(readlink "$hub/$name")" != "$target" ]]; then
+    backup_if_divergent "$hub/$name" "$skill_dir" "agents-$name"
+    rm -rf "${hub:?}/$name"
+    ln -s "$target" "$hub/$name"
+  fi
+  if [[ -e "$codex/$name" || -L "$codex/$name" ]]; then
+    backup_if_divergent "$codex/$name" "$skill_dir" "codex-$name"
+    rm -rf "${codex:?}/$name"
+  fi
+  linked_repo=$((linked_repo + 1))
+done
+
+# 4. Fan out ~/.agents/skills/* -> ~/.claude/skills/* (relative) & deduplicate ~/.codex/skills/*.
+linked_claude=0
+for skill_md in "$hub"/*/SKILL.md; do
+  [[ -f "$skill_md" ]] || continue
+  name="$(basename "$(dirname "$skill_md")")"
+  target="../../.agents/skills/$name"
+  if [[ ! -L "$claude/$name" || "$(readlink "$claude/$name")" != "$target" ]]; then
+    backup_if_divergent "$claude/$name" "$hub/$name" "claude-$name"
+    rm -rf "${claude:?}/$name"
+    ln -s "$target" "$claude/$name"
+  fi
+  for extra_dir in "$codex" "$omp_skills"; do
+    if [[ -e "$extra_dir/$name" || -L "$extra_dir/$name" ]]; then
+      backup_if_divergent "$extra_dir/$name" "$hub/$name" "$(basename "$(dirname "$extra_dir")")-$name"
+      rm -rf "${extra_dir:?}/$name"
+    fi
+  done
+  linked_claude=$((linked_claude + 1))
+done
+
+find "$claude" -maxdepth 1 -type l ! -exec test -e {} \; -delete
+
+echo "Synced skills: ${linked_repo} live from loganlinn/agents, ${linked_claude} total in ~/.agents/skills + ~/.claude/skills"
+'''
+
+[tasks."agents:sync"]
+alias = ["as", "sync-agents"]
+description = "Pull loganlinn/agents, install pinned 3rd-party APM skills, and reconcile harness symlinks"
+usage = '''
+flag "--apm" help="Force apm install -g even when apm.yml and installed skills are unchanged"
+'''
+run = '''
+set -euo pipefail
+repo="${AGENTS_REPO:-$HOME/src/github.com/loganlinn/agents}"
+dotfiles="${DOTFILES_DIR:-$HOME/.dotfiles}"
+hub="$HOME/.agents/skills"
+
+if [[ -f "$dotfiles/mise.toml" ]]; then
+  mise --cd "$dotfiles" dotfiles apply --yes --force \
+    "$HOME/.apm/apm.yml" \
+    "$HOME/.apm/catalog" \
+    "$HOME/.config/mise"
+fi
+
+if [[ ! -d "$repo/.git" ]]; then
+  mkdir -p "$(dirname "$repo")"
+  git clone https://github.com/loganlinn/agents "$repo"
+elif [[ -z "$(git -C "$repo" status --porcelain)" ]]; then
+  if ! GIT_TERMINAL_PROMPT=0 git -C "$repo" pull --ff-only; then
+    echo >&2 "warning: git pull failed in $repo (offline or git auth expired); syncing existing local clone"
+  fi
+else
+  echo >&2 "note: $repo has uncommitted changes; skipping git pull and linking working tree as-is"
+fi
+
+if [[ -f "$HOME/.apm/apm.yml" ]]; then
+  if [[ -f "$HOME/.apm/apm.lock.yaml" ]] && grep -q '_local/catalog' "$HOME/.apm/apm.lock.yaml"; then
+    rm -f "$HOME/.apm/apm.lock.yaml"
+  fi
+  apm_state="$(python3 - "$HOME/.apm" "$hub" "$HOME/.agents/skill-backups" "${usage_apm:-false}" <<'PY'
+import glob, hashlib, json, os, re, shutil, sys, time
+apm_dir, hub, backups, force_apm = sys.argv[1:5]
+raw = open(os.path.join(apm_dir, "apm.yml"), "rb").read()
+digest = hashlib.sha256(raw).hexdigest()
+stamp = os.path.join(apm_dir, ".synced-apm.sha256")
+prev = open(stamp).read().strip() if os.path.isfile(stamp) else ""
+deps = [os.path.basename(d.rstrip("/")) for d in re.findall(r"^\s*-\s+([^\s#]+)", raw.decode(), re.M)]
+managed = set()
+has_user_receipt = False
+for rf in glob.glob(os.path.join(apm_dir, "deployment-receipts", "*.json")):
+    try:
+        data = json.load(open(rf))
+        if data.get("scope") == "user":
+            for key, dest in data.get("destinations", {}).items():
+                if key.startswith("agent-skills||user|") and dest.startswith(hub + "/"):
+                    has_user_receipt = True
+                    managed.add(dest[len(hub) + 1:].split("/", 1)[0])
+    except Exception:
+        pass
+if force_apm != "true" and digest == prev and has_user_receipt and all(
+    os.path.isfile(os.path.join(hub, s, "SKILL.md")) for s in deps
+):
+    print("skip")
+    sys.exit(0)
+ts = time.strftime("%Y%m%d-%H%M%S")
+for skill in deps:
+    live = os.path.join(hub, skill)
+    if os.path.isdir(live) and not os.path.islink(live) and skill not in managed:
+        os.makedirs(backups, exist_ok=True)
+        dst = os.path.join(backups, f"pre-apm-{skill}-{ts}")
+        shutil.move(live, dst)
+        print(f"archived unmanaged pre-APM skill: {live} -> {dst}", file=sys.stderr)
+print(digest)
+PY
+)"
+  if [[ "$apm_state" != "skip" ]]; then
+    # Unlink repo symlinks before APM runs so APM can never write through a symlink into git.
+    if [[ -d "$hub" ]]; then
+      for entry in "$hub"/*; do
+        [[ -L "$entry" ]] || continue
+        if [[ "$(readlink "$entry")" == *"loganlinn/agents/skills/"* ]]; then
+          rm -f "$entry"
+        fi
+      done
+    fi
+    apm install -g
+    printf '%s\n' "$apm_state" >"$HOME/.apm/.synced-apm.sha256"
+  fi
+fi
+
+mise run agents:link
+'''
+
+[tasks."agents:doctor"]
+alias = ["ad", "agents:status"]
+description = "Audit skill sync across omp, Codex, and Claude and validate repo integrity"
+run = '''
+set -euo pipefail
+repo="${AGENTS_REPO:-$HOME/src/github.com/loganlinn/agents}"
+hub="$HOME/.agents/skills"
+claude="$HOME/.claude/skills"
+codex="$HOME/.codex/skills"
+omp_skills="$HOME/.omp/agent/skills"
+errors=0
+
+fail() {
+  echo >&2 "FAIL: $*"
+  errors=$((errors + 1))
+}
+
+[[ -d "$repo/skills" ]] || { fail "$repo/skills missing"; exit 1; }
+
+for dir in "$hub" "$claude" "$codex" "$omp_skills"; do
+  [[ -d "$dir" ]] || continue
+  while IFS= read -r broken; do
+    [[ -n "$broken" ]] && fail "broken symlink: $broken -> $(readlink "$broken")"
+  done < <(find "$dir" -maxdepth 1 -type l ! -exec test -e {} \;)
+done
+
+repo_count=0
+for entry in "$repo"/skills/*; do
+  [[ -d "$entry" ]] || continue
+  name="$(basename "$entry")"
+  if [[ ! -f "$entry/SKILL.md" ]]; then
+    fail "repo skill directory missing SKILL.md: $entry"
+    continue
+  fi
+  repo_count=$((repo_count + 1))
+  canon="$(cd "$entry" && pwd -P)"
+
+  if [[ ! -L "$hub/$name" ]]; then
+    fail "$hub/$name is not a symlink to repo"
+  else
+    [[ "$(readlink "$hub/$name")" != /* ]] || fail "$hub/$name uses absolute symlink ($(readlink "$hub/$name"))"
+    actual="$(cd "$hub/$name" 2>/dev/null && pwd -P || true)"
+    [[ "$actual" == "$canon" ]] || fail "$hub/$name resolves to '$actual' instead of '$canon'"
+  fi
+
+  if [[ ! -L "$claude/$name" ]]; then
+    fail "$claude/$name is not a symlink"
+  else
+    [[ "$(readlink "$claude/$name")" == "../../.agents/skills/$name" ]] || fail "$claude/$name points to '$(readlink "$claude/$name")' instead of '../../.agents/skills/$name'"
+  fi
+
+  if [[ -e "$codex/$name" || -L "$codex/$name" ]]; then
+    fail "$codex/$name shadows shared hub $hub/$name"
+  fi
+done
+
+hub_count=0
+for skill_md in "$hub"/*/SKILL.md; do
+  [[ -f "$skill_md" ]] || continue
+  hub_count=$((hub_count + 1))
+  name="$(basename "$(dirname "$skill_md")")"
+  if [[ ! -L "$claude/$name" || ! -f "$claude/$name/SKILL.md" ]]; then
+    fail "hub skill '$name' is not linked in $claude/$name"
+  fi
+  for extra_dir in "$codex" "$omp_skills"; do
+    if [[ -e "$extra_dir/$name" || -L "$extra_dir/$name" ]]; then
+      fail "hub skill '$name' is duplicated in $extra_dir/$name"
+    fi
+  done
+done
+
+for retired in cubesandbox-slot-report query-turbopuffer; do
+  for dir in "$hub" "$claude" "$codex"; do
+    [[ ! -e "$dir/$retired" && ! -L "$dir/$retired" ]] || fail "retired skill still present: $dir/$retired"
+  done
+done
+
+for dir in "$hub" "$claude"; do
+  [[ ! -e "$dir/blind-review-agent" && ! -L "$dir/blind-review-agent" ]] || fail "Codex-only blind-review-agent leaked into $dir"
+done
+[[ -f "$codex/blind-review-agent/SKILL.md" ]] || fail "Codex-only blind-review-agent missing from $codex"
+
+if [[ -f "$repo/scripts/build-devin-plugins.mjs" ]]; then
+  js_runner="$(command -v bun || command -v node)"
+  "$js_runner" "$repo/scripts/build-devin-plugins.mjs" --check >/dev/null || fail "Devin plugin build check failed (scripts/build-devin-plugins.mjs --check)"
+fi
+
+if (( errors > 0 )); then
+  echo >&2 "agents:doctor found ${errors} issue(s)"
+  exit 1
+fi
+
+echo "OK: ${repo_count} repo skills live-linked, ${hub_count} shared skills in sync across omp/Codex/Claude, Codex-only blind-review-agent present"
+'''
+
+[tasks."agents:update"]
+alias = ["au"]
+description = "Update pinned 3rd-party skills via APM and re-link local loganlinn/agents skills"
+raw_args = true
+run = '''
+set -euo pipefail
+dotfiles="${DOTFILES_DIR:-$HOME/.dotfiles}"
+apm update -g "$@"
+if [[ -f "$HOME/.apm/apm.yml" && -d "$dotfiles/config/apm" ]]; then
+  cp "$HOME/.apm/apm.yml" "$dotfiles/config/apm/apm.yml"
+fi
+mise run agents:link
+'''

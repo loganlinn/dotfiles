@@ -1,5 +1,6 @@
 name: dotfiles-skills
 version: 1.0.0
+targets: [agent-skills]
 dependencies:
   apm:
     - AminBlg/SimpleEnglish/skills/simple-english#300432a9e4c473229a7049ab61b8ca2522d9214c
@@ -13,7 +14,6 @@ dependencies:
     - buildkite/skills/skills/buildkite-pipelines#818920d4c67b1551d007aa5b710d266dfdcf0b4b
     - buildkite/skills/skills/buildkite-preflight#818920d4c67b1551d007aa5b710d266dfdcf0b4b
     - clickhouse/agent-skills/skills/clickhouse-architecture-advisor#1008fd74c0912e2f4819d52324af8a2fac2b74c1
-    - clickhouse/agent-skills/skills/clickhouse-best-practices#1008fd74c0912e2f4819d52324af8a2fac2b74c1
     - clickhouse/agent-skills/skills/clickhouse-js-node-coding#1008fd74c0912e2f4819d52324af8a2fac2b74c1
     - clickhouse/agent-skills/skills/clickhouse-js-node-rowbinary#1008fd74c0912e2f4819d52324af8a2fac2b74c1
     - clickhouse/agent-skills/skills/clickhouse-js-node-troubleshooting#1008fd74c0912e2f4819d52324af8a2fac2b74c1
@@ -73,19 +73,6 @@ dependencies:
     - cloudposse/atmos/agent-skills/skills/atmos-yaml-functions#31b76b6b706c99c7986528fa1ede3362516a2e37
     - launchdarkly/ai-tooling/skills/feature-flags/launchdarkly-flag-create#22a512139be96db74a00e0fb3c1794d9083c9689
     - launchdarkly/ai-tooling/skills/feature-flags/launchdarkly-flag-targeting#22a512139be96db74a00e0fb3c1794d9083c9689
-    - loganlinn/agents/skills/blind-review-agent#285c1f25c16baf65bd88754b64186b01238782d7
-    - loganlinn/agents/skills/cubesandbox-slot-report#285c1f25c16baf65bd88754b64186b01238782d7
-    - loganlinn/agents/skills/draw-text-diagrams#285c1f25c16baf65bd88754b64186b01238782d7
-    - loganlinn/agents/skills/gist#285c1f25c16baf65bd88754b64186b01238782d7
-    - loganlinn/agents/skills/github-actions#285c1f25c16baf65bd88754b64186b01238782d7
-    - loganlinn/agents/skills/iterate-pr#285c1f25c16baf65bd88754b64186b01238782d7
-    - loganlinn/agents/skills/kitty-remote-control#285c1f25c16baf65bd88754b64186b01238782d7
-    - loganlinn/agents/skills/linear#285c1f25c16baf65bd88754b64186b01238782d7
-    - loganlinn/agents/skills/query-turbopuffer#285c1f25c16baf65bd88754b64186b01238782d7
-    - loganlinn/agents/skills/terraform-hcl#285c1f25c16baf65bd88754b64186b01238782d7
-    - loganlinn/agents/skills/terraform-split#285c1f25c16baf65bd88754b64186b01238782d7
-    - loganlinn/agents/skills/uv#285c1f25c16baf65bd88754b64186b01238782d7
-    - loganlinn/agents/skills/zsh-scripting#285c1f25c16baf65bd88754b64186b01238782d7
     - mattpocock/skills/skills/engineering/diagnosing-bugs#abeeaf95660ba9e8b7c753eb38f441ca707a8823
     - mattpocock/skills/skills/productivity/wait-what#abeeaf95660ba9e8b7c753eb38f441ca707a8823
     - openai/skills/skills/.curated/cli-creator#49f948faa9258a0c61caceaf225e179651397431
