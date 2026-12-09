@@ -1,2 +1,5 @@
 [hooks]
-post_install = ["git spice branch track"]
+post_install = [
+  'python3 "$HOME/.dotfiles/config/gmx/link-mise.py"',
+  "git spice branch track",
+]
