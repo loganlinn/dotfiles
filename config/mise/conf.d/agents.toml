@@ -1,7 +1,6 @@
 #:schema https://mise.jdx.dev/schema/mise.json
 
 [tasks."agents:link"]
-alias = ["al"]
 description = "Link local loganlinn/agents skills into ~/.agents/skills and fan out to Claude and Codex"
 run = '''
 set -euo pipefail
@@ -66,9 +65,9 @@ else
 fi
 
 linked_repo=0
-for skill_md in "$repo"/skills/*/SKILL.md; do
-  [[ -f "$skill_md" ]] || continue
-  skill_dir="$(dirname "$skill_md")"
+for skill_dir in "$repo"/skills/*/; do
+  skill_dir="${skill_dir%/}"
+  [[ -f "$skill_dir/SKILL.md" ]] || continue
   name="$(basename "$skill_dir")"
   target="$rel_repo/skills/$name"
   if [[ ! -L "$hub/$name" || "$(readlink "$hub/$name")" != "$target" ]]; then
@@ -85,9 +84,10 @@ done
 
 # 4. Fan out ~/.agents/skills/* -> ~/.claude/skills/* (relative) & deduplicate ~/.codex/skills/*.
 linked_claude=0
-for skill_md in "$hub"/*/SKILL.md; do
-  [[ -f "$skill_md" ]] || continue
-  name="$(basename "$(dirname "$skill_md")")"
+for skill_dir in "$hub"/*/; do
+  skill_dir="${skill_dir%/}"
+  [[ -f "$skill_dir/SKILL.md" ]] || continue
+  name="$(basename "$skill_dir")"
   target="../../.agents/skills/$name"
   if [[ ! -L "$claude/$name" || "$(readlink "$claude/$name")" != "$target" ]]; then
     backup_if_divergent "$claude/$name" "$hub/$name" "claude-$name"
@@ -109,7 +109,7 @@ echo "Synced skills: ${linked_repo} live from loganlinn/agents, ${linked_claude}
 '''
 
 [tasks."agents:sync"]
-alias = ["as", "sync-agents"]
+alias = ["sync-agents"]
 description = "Pull loganlinn/agents, install pinned 3rd-party APM skills, and reconcile harness symlinks"
 usage = '''
 flag "--apm" help="Force apm install -g even when apm.yml and installed skills are unchanged"
@@ -196,8 +196,8 @@ fi
 mise run agents:link
 '''
 
-[tasks."agents:doctor"]
-alias = ["ad", "agents:status"]
+[tasks."agents:check"]
+alias = ["agents:status"]
 description = "Audit skill sync across omp, Codex, and Claude and validate repo integrity"
 run = '''
 set -euo pipefail
@@ -253,12 +253,13 @@ for entry in "$repo"/skills/*; do
 done
 
 hub_count=0
-for skill_md in "$hub"/*/SKILL.md; do
-  [[ -f "$skill_md" ]] || continue
+for skill_dir in "$hub"/*/; do
+  skill_dir="${skill_dir%/}"
+  [[ -f "$skill_dir/SKILL.md" ]] || continue
   hub_count=$((hub_count + 1))
-  name="$(basename "$(dirname "$skill_md")")"
-  if [[ ! -L "$claude/$name" || ! -f "$claude/$name/SKILL.md" ]]; then
-    fail "hub skill '$name' is not linked in $claude/$name"
+  name="$(basename "$skill_dir")"
+  if [[ ! -L "$claude/$name" || "$(readlink "$claude/$name")" != "../../.agents/skills/$name" ]]; then
+    fail "hub skill directory '$name' is not symlinked at $claude/$name"
   fi
   for extra_dir in "$codex" "$omp_skills"; do
     if [[ -e "$extra_dir/$name" || -L "$extra_dir/$name" ]]; then
@@ -276,7 +277,7 @@ done
 for dir in "$hub" "$claude"; do
   [[ ! -e "$dir/blind-review-agent" && ! -L "$dir/blind-review-agent" ]] || fail "Codex-only blind-review-agent leaked into $dir"
 done
-[[ -f "$codex/blind-review-agent/SKILL.md" ]] || fail "Codex-only blind-review-agent missing from $codex"
+[[ -L "$codex/blind-review-agent" && -d "$codex/blind-review-agent" && -f "$codex/blind-review-agent/SKILL.md" ]] || fail "Codex-only blind-review-agent directory symlink missing from $codex"
 
 if [[ -f "$repo/scripts/build-devin-plugins.mjs" ]]; then
   js_runner="$(command -v bun || command -v node)"
@@ -284,7 +285,7 @@ if [[ -f "$repo/scripts/build-devin-plugins.mjs" ]]; then
 fi
 
 if (( errors > 0 )); then
-  echo >&2 "agents:doctor found ${errors} issue(s)"
+  echo >&2 "agents:check found ${errors} issue(s)"
   exit 1
 fi
 
@@ -292,7 +293,6 @@ echo "OK: ${repo_count} repo skills live-linked, ${hub_count} shared skills in s
 '''
 
 [tasks."agents:update"]
-alias = ["au"]
 description = "Update pinned 3rd-party skills via APM and re-link local loganlinn/agents skills"
 raw_args = true
 run = '''
