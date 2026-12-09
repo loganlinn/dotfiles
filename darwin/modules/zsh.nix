@@ -10,7 +10,6 @@
       programs.zsh = {
         initContent = ''
           pbtee() { tee >(pbcopy); }
-          pbcopyenv() { printenv "$@" | pbcopy; }
           pbpasteenv() { export "''${1?}"="$(pbpaste)"; }
           pbpastecd() { local f=$(pbpaste); [[ ! -f $f ]] || f=$(dirname "$f"); cd "$f"; }
           pbpastejq() { pbpaste | jq "$@"; }
@@ -30,11 +29,6 @@
             fi
             <<<"$output" pee pbcopy cat
           }
-
-          function copyenv() {
-            printenv "$@" | pbcopy
-          }
-          compdef copyenv=printenv
 
           function copyexport() {
             export -p "$@" | pbcopy

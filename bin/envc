@@ -1,0 +1,33 @@
+#!/bin/sh
+# envc — copy an environment variable's value to the system clipboard
+
+set -eu
+
+usage() {
+  printf 'Usage: envc <NAME>\n'
+}
+
+case "${1-}" in
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  "" | -*)
+    usage >&2
+    exit 2
+    ;;
+esac
+
+if [ $# -ne 1 ]; then
+  usage >&2
+  exit 2
+fi
+
+if ! val=$(printenv "$1" && printf x); then
+  printf 'envc: %s: not set\n' "$1" >&2
+  exit 1
+fi
+val=${val%?}
+val=${val%?}
+
+exec "$(dirname -- "$0")/cb" "$val"

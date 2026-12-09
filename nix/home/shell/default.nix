@@ -48,9 +48,15 @@ in {
       rm = "rm -I"; # -I: prompt once for recursive/>3 files. No `command` prefix: it breaks `sudo rm` (sudo alias has trailing space → expands rm → `sudo command …`).
     };
 
-    programs.bash.initExtra = cfg.shellInitExtra;
+    programs.bash.initExtra = ''
+      ${cfg.shellInitExtra}
+      complete -A export envc
+    '';
 
-    programs.zsh.initContent = cfg.shellInitExtra;
+    programs.zsh.initContent = ''
+      ${cfg.shellInitExtra}
+      compdef envc=printenv
+    '';
 
     my.shellScripts = {
       prunedir.text = ''

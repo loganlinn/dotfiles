@@ -43,6 +43,8 @@ do
 end
 do
   rex.bind("ctrl+shift+y>c", "copy_last_command")
+  rex.bind("ctrl+shift+y>r>b", "pane.copy_id")
+  rex.bind("ctrl+shift+y>r>s", "copy_session_id")
 end
 do
   rex.bind("cmd+shift+ctrl+[", "session.previous")

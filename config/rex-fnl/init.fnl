@@ -56,7 +56,9 @@
                       :u :uuid
                       :v :semver}})
 
-(bind! {:$mod+y>c :copy_last_command})
+(bind! {:$mod+y {:c :copy_last_command
+                 :r {:b :pane.copy_id
+                     :s :copy_session_id}}})
 
 ;; Sessions
 (bind! {:$session+ {"[" :session.previous "]" :session.next}})
