@@ -330,3 +330,15 @@ rex.action({
 		if not copied.ok then error(copied.stderr, 0) end
 	end,
 })
+
+rex.action({
+	name = "copy_session_id",
+	title = "Copy Session ID",
+	run = function(ctx)
+		local session_id = assert(ctx.session_id, "No active session")
+		local copied = assert(rex.exec({ os.getenv("HOME") .. "/.dotfiles/bin/cb", session_id }, {
+			env = { LC_CTYPE = "UTF-8" },
+		}))
+		if not copied.ok then error(copied.stderr, 0) end
+	end,
+})

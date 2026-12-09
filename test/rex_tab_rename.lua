@@ -123,4 +123,15 @@ for _, config in ipairs({ "config/rex/init.lua", "config/rex/init_fnl.lua" }) do
 	rex.ui = nil
 	actions.rename_tabs_from_branch(ctx, {})
 	assert(layer_req and layer_req.layout.options.command[4] == "rename-tabs", config)
+
+	assert(bindings["ctrl+shift+y>r>b"].action == "pane.copy_id", config)
+	local copy_session_binding = assert(bindings["ctrl+shift+y>r>s"], config)
+	assert(copy_session_binding.action == "copy_session_id", config)
+	local copied_argv
+	rex.exec = function(argv)
+		copied_argv = argv
+		return { ok = true, stdout = "" }
+	end
+	actions[copy_session_binding.action](ctx, copy_session_binding.args)
+	assert(copied_argv[1]:sub(-17) == "/.dotfiles/bin/cb" and copied_argv[2] == ctx.session_id, config)
 end

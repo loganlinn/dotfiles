@@ -380,6 +380,20 @@ rex.action({
 })
 rex.bind("ctrl+shift+y>c", "copy_last_command")
 
+rex.action({
+	name = "copy_session_id",
+	title = "Copy Session ID",
+	run = function(ctx)
+		local session_id = assert(ctx.session_id, "No active session")
+		local copied = assert(rex.exec({ os.getenv("HOME") .. "/.dotfiles/bin/cb", session_id }, {
+			env = { LC_CTYPE = "UTF-8" },
+		}))
+		if not copied.ok then error(copied.stderr, 0) end
+	end,
+})
+rex.bind("ctrl+shift+y>r>b", "pane.copy_id")
+rex.bind("ctrl+shift+y>r>s", "copy_session_id")
+
 ----
 
 rex.bind("cmd+shift+ctrl+[", "session.previous")
