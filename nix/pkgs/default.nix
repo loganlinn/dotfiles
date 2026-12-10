@@ -16,6 +16,7 @@
     ./kubefwd
     ./mdpreview
     ./notify-send-py.nix
+    ./slopcop
   ];
 
   packages = lib.pipe paths [

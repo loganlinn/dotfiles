@@ -22,6 +22,7 @@
     ../security.nix
     ../src-get
     ../shell
+    ../slopcop.nix
     ../uv-tools.nix
     ../wezterm/shell-integration.nix
     ../xdg.nix
